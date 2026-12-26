@@ -32,7 +32,7 @@ Behavior at the edges:
 - Fewer than 12 found: still show the Sets among them, with a clear notice ("Nur 11 von 12 Karten erkannt") and a button for a new photo. Missing cards cannot be added by hand.
 - Known limitation: with 15 cards on the table, 3 are ignored, so "no Set" can be wrong.
 
-Supported photos: classic edition, cards fully visible and not overlapping, on a darker, mostly plain surface. Slightly angled photos and rotated cards must work. The reference setup is the owner's wooden table under lamp light, including soft shadows; daylight, other surfaces and strong glare are not tested.
+Supported photos: classic edition, cards fully visible and not overlapping, on a darker, mostly plain surface. Slightly angled photos and rotated cards must work. The reference setup is the owner's wooden table under lamp light, including soft shadows; daylight, other surfaces and glare are only tested with artificially changed photos.
 
 Out of scope: video, other editions, more than 12 cards, offline mode/PWA, accounts, database, backend.
 
@@ -55,7 +55,7 @@ Out of scope: video, other editions, more than 12 cards, offline mode/PWA, accou
 
 - 14 phone photos of the owner's wooden table under lamp light, covering all 81 cards. No further photos are planned.
 - They live in `test-photos/` with `labels.txt` (drafted by Claude, spot-checked by the owner). The folder is git-ignored because the originals may contain location data.
-- `src/detect.test.ts` reads scaled copies from `test-photos/prepared/` and is skipped without the photos. Create a copy with `sips -s format png -Z 1600 IMG_1234.HEIC --out prepared/IMG_1234.png`.
+- `src/detect.test.ts` reads scaled copies from `test-photos/prepared/` and is skipped without the photos. It also changes some photos (grayish table, glare, cards at the photo edge) to imitate other phones. Create a copy with `sips -s format png -Z 1600 IMG_1234.HEIC --out prepared/IMG_1234.png`.
 - Criteria for version 1 (met; keep them met when changing detection), on supported photos:
   - at least 9 of 10 test photos have all cards right without correction, and
   - the result appears in under 3 seconds on the owner's phone, not counting the first load.

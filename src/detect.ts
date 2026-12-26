@@ -31,53 +31,129 @@ const CARD_WIDTH = 372;
 const CARD_HEIGHT = 240;
 const CARD_RATIO = CARD_WIDTH / CARD_HEIGHT;
 
+interface Candidate {
+  corners: Point[];
+  area: number;
+  /** Difference from the outline of a perfect card. */
+  error: number;
+}
+
+type FoundCard = Candidate & { card: Card };
+
 export function detectCards(cv: CV, image: RgbaImage): DetectedCard[] {
   const photo = new cv.Mat(image.height, image.width, cv.CV_8UC4);
   try {
     photo.data.set(image.data);
-    const cards: DetectedCard[] = [];
-    for (const corners of findCardCorners(cv, photo)) {
-      const card = readCard(cv, photo, corners);
-      if (card) cards.push({ card, corners });
-      if (cards.length === EXPECTED_CARDS) break;
+    let found: FoundCard[] = [];
+    // One search is enough for most photos. Glare, hard shadows or a grayish table need more.
+    for (const candidates of searchCandidates(cv, photo)) {
+      found = addCandidates(cv, photo, found, candidates);
+      if (withSimilarSize(found).length >= EXPECTED_CARDS) break;
     }
-    return sortInReadingOrder(cards);
+    return sortInReadingOrder(
+      withSimilarSize(found)
+        .slice(0, EXPECTED_CARDS)
+        .map(({ card, corners }) => ({ card, corners })),
+    );
   } finally {
     photo.delete();
   }
 }
 
-/** Finds card outlines, best candidates first. */
-function findCardCorners(cv: CV, photo: Mat): Point[][] {
+/** Adds readable cards. Of several outlines for the same card, the clearly better one stays. */
+function addCandidates(cv: CV, photo: Mat, found: FoundCard[], candidates: Candidate[]): FoundCard[] {
+  const result = [...found];
+  for (const candidate of candidates.sort((a, b) => a.error - b.error)) {
+    const overlapping = result.filter((other) => overlap(candidate, other));
+    if (overlapping.some((other) => candidate.error > other.error - 0.1)) continue;
+    const card = readCard(cv, photo, candidate.corners);
+    if (!card) continue;
+    for (const other of overlapping) result.splice(result.indexOf(other), 1);
+    result.push({ ...candidate, card });
+  }
+  return result;
+}
+
+/** Cards differ in size only by perspective, so strong outliers are not cards. Best cards first. */
+function withSimilarSize(found: FoundCard[]): FoundCard[] {
+  const median = percentile(found.map((c) => c.area), 0.5);
+  const difference = (c: FoundCard) => Math.abs(Math.log(c.area / median));
+  return found
+    .filter((c) => difference(c) < Math.log(3))
+    .sort((a, b) => a.error + difference(a) - b.error - difference(b));
+}
+
+function overlap(a: Candidate, b: Candidate): boolean {
+  return contains(a.corners, center(b)) || contains(b.corners, center(a));
+}
+
+function contains(corners: Point[], point: Point): boolean {
+  const sides = corners.map((from, i) => {
+    const to = corners[(i + 1) % corners.length]!;
+    return (to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x);
+  });
+  return sides.every((s) => s >= 0) || sides.every((s) => s <= 0);
+}
+
+/** Separates cards from the table in different ways, the most reliable one first. */
+function* searchCandidates(cv: CV, photo: Mat): Generator<Candidate[]> {
   const blue = new cv.Mat(photo.rows, photo.cols, cv.CV_8UC1);
+  const whiteness = new cv.Mat(photo.rows, photo.cols, cv.CV_8UC1);
   const mask = new cv.Mat();
+  const otsu = cv.THRESH_BINARY + cv.THRESH_OTSU;
+
+  try {
+    const rgba = photo.data;
+    const blueValues = blue.data;
+    const whitenessValues = whiteness.data;
+    for (let i = 0; i < blueValues.length; i++) {
+      const b = rgba[i * 4 + 2]!;
+      blueValues[i] = b;
+      // The offset keeps noise in nearly black areas from looking white.
+      whitenessValues[i] = (255 * b) / (Math.max(rgba[i * 4]!, rgba[i * 4 + 1]!, b) + 20);
+    }
+    cv.GaussianBlur(blue, blue, new cv.Size(5, 5), 0);
+    cv.GaussianBlur(whiteness, whiteness, new cv.Size(5, 5), 0);
+
+    // Wood reflects little blue light and white cards a lot, even in shadow.
+    cv.threshold(blue, mask, 0, 255, otsu);
+    yield findOutlines(cv, mask);
+
+    // The ratio of blue to the other colors hardly depends on how much light a card gets.
+    cv.threshold(whiteness, mask, 0, 255, otsu);
+    yield findOutlines(cv, mask);
+
+    // Comparing with the surroundings evens out brightness differences across the photo.
+    const surroundings = Math.round(Math.max(photo.rows, photo.cols) / 8) * 2 + 1;
+    cv.adaptiveThreshold(blue, mask, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY, surroundings, -10);
+    yield findOutlines(cv, mask);
+
+    // Somewhere between table and card brightness there is a limit that fits each single card.
+    for (const limit of [120, 160, 80, 200, 100, 140, 180, 60, 220, 40, 235]) {
+      cv.threshold(blue, mask, limit, 255, cv.THRESH_BINARY);
+      yield findOutlines(cv, mask);
+    }
+  } finally {
+    [blue, whiteness, mask].forEach((m) => m.delete());
+  }
+}
+
+/** Finds outlines shaped like a card in a black and white image. */
+function findOutlines(cv: CV, mask: Mat): Candidate[] {
   const contours = new cv.MatVector();
   const hierarchy = new cv.Mat();
   const kernel = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(5, 5));
-  const candidates: { corners: Point[]; area: number; error: number }[] = [];
+  const candidates: Candidate[] = [];
 
   try {
-    // Wood reflects little blue light and white cards a lot, even in shadow.
-    const rgba = photo.data;
-    const blueValues = blue.data;
-    for (let i = 0; i < blueValues.length; i++) blueValues[i] = rgba[i * 4 + 2]!;
-    cv.GaussianBlur(blue, blue, new cv.Size(5, 5), 0);
-    cv.threshold(blue, mask, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
     cv.morphologyEx(mask, mask, cv.MORPH_OPEN, kernel);
     cv.findContours(mask, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE);
 
-    const minArea = (photo.rows * photo.cols) / 400;
+    const minArea = (mask.rows * mask.cols) / 400;
     for (let i = 0; i < contours.size(); i++) {
       const contour = contours.get(i);
       const area = cv.contourArea(contour);
-      const box = cv.boundingRect(contour);
-      const touchesEdge =
-        box.x <= 2 ||
-        box.y <= 2 ||
-        box.x + box.width >= photo.cols - 2 ||
-        box.y + box.height >= photo.rows - 2;
-
-      if (area >= minArea && !touchesEdge) {
+      if (area >= minArea) {
         const rect = cv.minAreaRect(contour);
         const { width, height } = rect.size;
         const ratio = Math.max(width, height) / Math.min(width, height);
@@ -93,14 +169,9 @@ function findCardCorners(cv: CV, photo: Mat): Point[][] {
       contour.delete();
     }
   } finally {
-    [blue, mask, contours, hierarchy, kernel].forEach((m) => m.delete());
+    [contours, hierarchy, kernel].forEach((m) => m.delete());
   }
-
-  // All cards have a similar size, so outliers are unlikely to be cards.
-  const areas = candidates.map((c) => c.area).sort((a, b) => a - b);
-  const median = areas[Math.floor(areas.length / 2)] ?? 1;
-  const badness = (c: { area: number; error: number }) => c.error + Math.abs(Math.log(c.area / median));
-  return candidates.sort((a, b) => badness(a) - badness(b)).map((c) => c.corners);
+  return candidates;
 }
 
 /**
@@ -186,8 +257,14 @@ export interface SymbolMeasurement {
   absorbed: Rgb;
 }
 
+/**
+ * How much darker than its surroundings an outline must be. The first limit fits most cards,
+ * lower ones find symbols washed out by glare, higher ones ignore shadows and noise.
+ */
+const OUTLINE_CONTRASTS = [12, 7, 18, 4];
+
 /** Measures every symbol on a card. Exported to inspect the raw values. */
-export function measureCard(cv: CV, photo: Mat, corners: Point[]): SymbolMeasurement[] {
+export function measureCard(cv: CV, photo: Mat, corners: Point[], contrast = OUTLINE_CONTRASTS[0]!): SymbolMeasurement[] {
   const card = straighten(cv, photo, corners);
   const darkest = new cv.Mat(card.rows, card.cols, cv.CV_8UC1);
   const edges = new cv.Mat();
@@ -204,7 +281,7 @@ export function measureCard(cv: CV, photo: Mat, corners: Point[]): SymbolMeasure
       values[i] = Math.min(pixels[i * 4]!, pixels[i * 4 + 1]!, pixels[i * 4 + 2]!);
     }
     // Comparing with the neighbourhood finds outlines but not soft shadows.
-    cv.adaptiveThreshold(darkest, edges, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, 41, 12);
+    cv.adaptiveThreshold(darkest, edges, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, 41, contrast);
     cv.morphologyEx(edges, edges, cv.MORPH_CLOSE, kernel);
     cv.findContours(edges, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_NONE);
     for (let i = 0; i < contours.size(); i++) {
@@ -229,6 +306,10 @@ export function measureCard(cv: CV, photo: Mat, corners: Point[]): SymbolMeasure
     const symbols = found.filter(
       (a) => !found.some((b) => b.area > a.area && a.left < b.right && b.left < a.right),
     );
+    // Symbols are printed around the center of the card, so an off-center group is incomplete.
+    const groupCenter =
+      (Math.min(...symbols.map((s) => s.left)) + Math.max(...symbols.map((s) => s.right))) / 2;
+    if (Math.abs(groupCenter - CARD_WIDTH / 2) > CARD_WIDTH * 0.07) return [];
     return symbols.map(({ index }) => measureSymbol(cv, card, contours, index));
   } finally {
     [card, darkest, edges, contours, hierarchy, kernel].forEach((m) => m.delete());
@@ -298,7 +379,11 @@ function measureSymbol(
 }
 
 function readCard(cv: CV, photo: Mat, corners: Point[]): Card | undefined {
-  const symbols = measureCard(cv, photo, corners);
+  let symbols: SymbolMeasurement[] = [];
+  for (const contrast of OUTLINE_CONTRASTS) {
+    symbols = measureCard(cv, photo, corners, contrast);
+    if (symbols.length >= 1 && symbols.length <= 3) break;
+  }
   const number = symbols.length;
   if (number !== 1 && number !== 2 && number !== 3) return undefined;
 
@@ -324,7 +409,7 @@ function percentile(values: number[], fraction: number): number {
   return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))] ?? 0;
 }
 
-function center(card: DetectedCard): Point {
+function center(card: { corners: Point[] }): Point {
   return {
     x: card.corners.reduce((sum, p) => sum + p.x, 0) / 4,
     y: card.corners.reduce((sum, p) => sum + p.y, 0) / 4,
