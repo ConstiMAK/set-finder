@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Set Finder</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main>
+      <h1>Set Finder</h1>
+      <p>Fotografiere 12 Karten, einzeln liegend auf dunklem Untergrund.</p>
+      <input id="photo-input" class="visually-hidden" type="file" accept="image/*" />
+      <label for="photo-input" class="photo-button">Foto mit 12 Karten wählen</label>
+      <p id="status" role="status"></p>
+      <img id="photo" alt="Dein Foto der Karten" hidden />
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

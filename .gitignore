@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.DS_Store
+.claude/settings.local.json
+# Original photos may contain location data. Only publish cleaned copies.
+test-photos/

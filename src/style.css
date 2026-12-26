@@ -1,0 +1,51 @@
+:root {
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: #1c1c1e;
+  background: #fafafa;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+
+.photo-button {
+  display: block;
+  padding: 1.25rem;
+  border-radius: 0.75rem;
+  background: #5b2a86;
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.visually-hidden:focus-visible + .photo-button {
+  outline: 3px solid #1c1c1e;
+  outline-offset: 3px;
+}
+
+#photo {
+  display: block;
+  width: 100%;
+  border-radius: 0.5rem;
+}
+
+#photo[hidden] {
+  display: none;
+}
