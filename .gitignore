@@ -4,3 +4,4 @@ dist/
 .claude/settings.local.json
 # Original photos may contain location data. Only publish cleaned copies.
 test-photos/
+.wrangler/

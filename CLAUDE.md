@@ -40,7 +40,7 @@ Out of scope: video, other editions, more than 12 cards, offline mode/PWA, accou
 - OpenCV.js (e.g. `@techstark/opencv-js`) with classical image processing: find card outlines, correct perspective, then measure number, shape, color and shading. The library is large, so load it without blocking the UI.
 - If one step proves unreliable on the test photos, replace only that step with a small model.
 - Keep Set logic, detection and UI separate. Set logic must not depend on OpenCV or the DOM.
-- Hosting: Cloudflare Pages, connected to a public GitHub repo. Every push to `main` deploys.
+- Hosting: Cloudflare Workers with static assets only (`wrangler.jsonc`), connected to the public GitHub repo `ConstiMAK/set-finder`. Every push to `main` deploys.
 
 ## Conventions
 
