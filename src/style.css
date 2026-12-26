@@ -89,7 +89,6 @@ main {
 }
 
 #overlay polygon.in-set {
-  fill: rgb(255 200 0 / 20%);
   stroke: #ffc800;
   stroke-width: 6;
 }
