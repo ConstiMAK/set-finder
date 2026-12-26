@@ -13,7 +13,15 @@
       <input id="photo-input" class="visually-hidden" type="file" accept="image/*" />
       <label for="photo-input" class="photo-button">Foto mit 12 Karten wählen</label>
       <p id="status" role="status"></p>
-      <img id="photo" alt="Dein Foto der Karten" hidden />
+      <div id="set-navigation" class="set-navigation" hidden>
+        <button id="previous-set" type="button">Zurück</button>
+        <span id="set-position" aria-live="polite"></span>
+        <button id="next-set" type="button">Weiter</button>
+      </div>
+      <div id="result" class="result" hidden>
+        <canvas id="photo" role="img" aria-label="Dein Foto der Karten"></canvas>
+        <svg id="overlay" aria-hidden="true"></svg>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

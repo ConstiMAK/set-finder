@@ -2,7 +2,7 @@
 
 Small private web app: take a photo of 12 cards from the card game *Set*, find all Sets and highlight them in the photo. For the owner and friends via link. Keep it small.
 
-Status: scaffold and Set logic (`src/set.ts`) done; card detection is next and needs the test photos.
+Status: Set logic (`src/set.ts`), card detection (`src/detect.ts`, runs in `src/detect.worker.ts`) and stepping through Sets work. Still missing: correcting or removing cards by tapping (step 4 below) and deployment.
 
 Commands: `npm run dev`, `npm test`, `npm run build` (includes type check).
 
@@ -53,6 +53,7 @@ Out of scope: video, other editions, more than 12 cards, offline mode/PWA, accou
 
 - 14 phone photos of the owner's wooden table under lamp light, covering all 81 cards. No further photos are planned.
 - They live in `test-photos/` with `labels.txt` (drafted by Claude, spot-checked by the owner). The folder is git-ignored because the originals may contain location data.
+- `src/detect.test.ts` reads scaled copies from `test-photos/prepared/` and is skipped without the photos. Create a copy with `sips -s format png -Z 1600 IMG_1234.HEIC --out prepared/IMG_1234.png`.
 - Version 1 is done when, on supported photos:
   - at least 9 of 10 test photos have all cards right without correction, and
   - the result appears in under 3 seconds on the owner's phone, not counting the first load.
