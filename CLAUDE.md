@@ -23,7 +23,7 @@ Commands: `npm run dev`, `npm test`, `npm run build` (includes type check).
 
 1. A large photo button (camera or file upload) that says 12 cards are expected.
 2. Detection runs in the browser. The photo never leaves the device.
-3. The result shows the photo, the number of cards detected and the total number of Sets. The user steps through the Sets one at a time, with the current one highlighted.
+3. The result shows the photo, the number of cards detected and the total number of Sets, but not yet which cards form them, so that the user can keep searching. After tapping "Sets anzeigen", the user steps through the Sets one at a time, with the current one highlighted.
 4. Tapping a card lets the user correct its features or remove a false detection. Sets are then recalculated.
 
 Behavior at the edges:

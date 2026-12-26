@@ -52,8 +52,14 @@ main {
   font-weight: 600;
 }
 
+.show-sets {
+  display: block;
+  width: 100%;
+  margin-bottom: 1rem;
+}
+
+.show-sets,
 .set-navigation button {
-  min-width: 6rem;
   min-height: 2.75rem;
   border: 1px solid #5b2a86;
   border-radius: 0.5rem;
@@ -61,6 +67,10 @@ main {
   color: #5b2a86;
   font: inherit;
   cursor: pointer;
+}
+
+.set-navigation button {
+  min-width: 6rem;
 }
 
 .result {

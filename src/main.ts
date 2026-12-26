@@ -12,6 +12,7 @@ const result = element<HTMLDivElement>("result");
 const photo = element<HTMLCanvasElement>("photo");
 const overlay = element<SVGSVGElement>("overlay");
 const editHint = element<HTMLParagraphElement>("edit-hint");
+const showSets = element<HTMLButtonElement>("show-sets");
 const navigation = element<HTMLDivElement>("set-navigation");
 const setPosition = element<HTMLSpanElement>("set-position");
 
@@ -21,6 +22,7 @@ let currentRequest = 0;
 let cards: DetectedCard[] = [];
 let sets: SetIndices[] = [];
 let currentSet = 0;
+let setsRevealed = false; // Hidden at first so that the user can keep searching.
 
 input.addEventListener("change", async () => {
   const file = input.files?.[0];
@@ -28,6 +30,8 @@ input.addEventListener("change", async () => {
   input.value = ""; // Allow choosing the same file again.
 
   const id = ++currentRequest;
+  setsRevealed = false;
+  showSets.hidden = true;
   navigation.hidden = true;
   result.hidden = true;
   editHint.hidden = true;
@@ -60,6 +64,11 @@ worker.addEventListener("message", (event: MessageEvent<DetectResponse>) => {
 
 worker.addEventListener("error", showDetectionError);
 
+showSets.addEventListener("click", () => {
+  setsRevealed = true;
+  showResult();
+  element<HTMLButtonElement>("next-set").focus(); // The clicked button is gone now.
+});
 element("previous-set").addEventListener("click", () => step(-1));
 element("next-set").addEventListener("click", () => step(1));
 
@@ -118,11 +127,13 @@ function showResult() {
   const count = sets.length === 0 ? "Kein Set gefunden." : sets.length === 1 ? "1 Set gefunden." : `${sets.length} Sets gefunden.`;
   status.textContent = `${found} ${count}`;
 
-  navigation.hidden = sets.length === 0;
+  showSets.hidden = setsRevealed || sets.length === 0;
+  showSets.textContent = sets.length === 1 ? "Set anzeigen" : "Sets anzeigen";
+  navigation.hidden = !setsRevealed || sets.length === 0;
   editHint.hidden = cards.length === 0;
   setPosition.textContent = `Set ${currentSet + 1} von ${sets.length}`;
 
-  const highlighted: readonly number[] = sets[currentSet] ?? [];
+  const highlighted: readonly number[] = setsRevealed ? (sets[currentSet] ?? []) : [];
   overlay.setAttribute("viewBox", `0 0 ${photo.width} ${photo.height}`);
   overlay.replaceChildren(
     ...cards.map((detected, i) => {
