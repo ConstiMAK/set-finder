@@ -20,9 +20,22 @@
       </div>
       <div id="result" class="result" hidden>
         <canvas id="photo" role="img" aria-label="Dein Foto der Karten"></canvas>
-        <svg id="overlay" aria-hidden="true"></svg>
+        <svg id="overlay"></svg>
       </div>
+      <p id="edit-hint" hidden>Karte falsch erkannt? Tippe sie an.</p>
     </main>
+    <dialog id="card-editor" aria-labelledby="card-editor-title">
+      <form method="dialog">
+        <h2 id="card-editor-title">Karte korrigieren</h2>
+        <canvas role="img" aria-label="Ausschnitt der Karte"></canvas>
+        <div id="card-features"></div>
+        <div class="editor-buttons">
+          <button type="submit" value="save" class="primary">Übernehmen</button>
+          <button type="submit" value="cancel">Abbrechen</button>
+          <button type="submit" value="remove" class="remove">Karte entfernen</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

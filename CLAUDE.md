@@ -2,7 +2,7 @@
 
 Small private web app: take a photo of 12 cards from the card game *Set*, find all Sets and highlight them in the photo. For the owner and friends via link. Keep it small.
 
-Status: Set logic (`src/set.ts`), card detection (`src/detect.ts`, runs in `src/detect.worker.ts`) and stepping through Sets work. Still missing: correcting or removing cards by tapping (step 4 below) and deployment.
+Status: Set logic (`src/set.ts`), card detection (`src/detect.ts`, runs in `src/detect.worker.ts`), stepping through Sets and correcting cards (`src/card-editor.ts`) work. Still missing: deployment.
 
 Commands: `npm run dev`, `npm test`, `npm run build` (includes type check).
 

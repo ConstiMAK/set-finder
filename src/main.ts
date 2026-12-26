@@ -1,4 +1,5 @@
 import "./style.css";
+import { describeCard, editCard } from "./card-editor";
 import { EXPECTED_CARDS, MAX_PHOTO_SIDE, type DetectedCard } from "./detect";
 import type { DetectRequest, DetectResponse } from "./detect.worker";
 import { findSets, type SetIndices } from "./set";
@@ -10,6 +11,7 @@ const status = element<HTMLParagraphElement>("status");
 const result = element<HTMLDivElement>("result");
 const photo = element<HTMLCanvasElement>("photo");
 const overlay = element<SVGSVGElement>("overlay");
+const editHint = element<HTMLParagraphElement>("edit-hint");
 const navigation = element<HTMLDivElement>("set-navigation");
 const setPosition = element<HTMLSpanElement>("set-position");
 
@@ -28,6 +30,7 @@ input.addEventListener("change", async () => {
   const id = ++currentRequest;
   navigation.hidden = true;
   result.hidden = true;
+  editHint.hidden = true;
   overlay.replaceChildren();
   status.textContent = "Karten werden gesucht …";
 
@@ -52,10 +55,7 @@ worker.addEventListener("message", (event: MessageEvent<DetectResponse>) => {
     showDetectionError();
     return;
   }
-  cards = response.cards;
-  sets = findSets(cards.map((c) => c.card));
-  currentSet = 0;
-  showResult();
+  setCards(response.cards);
 });
 
 worker.addEventListener("error", showDetectionError);
@@ -89,6 +89,22 @@ function showDetectionError() {
   status.textContent = "Die Erkennung ist fehlgeschlagen. Bitte lade die Seite neu.";
 }
 
+function setCards(newCards: DetectedCard[]) {
+  cards = newCards;
+  sets = findSets(cards.map((c) => c.card));
+  currentSet = 0;
+  showResult();
+}
+
+async function correctCard(target: DetectedCard) {
+  const answer = await editCard(target.card, photo, target.corners);
+  if (answer === "remove") {
+    setCards(cards.filter((c) => c !== target));
+  } else if (answer) {
+    setCards(cards.map((c) => (c === target ? { ...c, card: answer } : c)));
+  }
+}
+
 function step(direction: 1 | -1) {
   currentSet = (currentSet + direction + sets.length) % sets.length;
   showResult();
@@ -103,15 +119,25 @@ function showResult() {
   status.textContent = `${found} ${count}`;
 
   navigation.hidden = sets.length === 0;
+  editHint.hidden = cards.length === 0;
   setPosition.textContent = `Set ${currentSet + 1} von ${sets.length}`;
 
   const highlighted: readonly number[] = sets[currentSet] ?? [];
   overlay.setAttribute("viewBox", `0 0 ${photo.width} ${photo.height}`);
   overlay.replaceChildren(
-    ...cards.map(({ corners }, i) => {
+    ...cards.map((detected, i) => {
       const polygon = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-      polygon.setAttribute("points", corners.map((p) => `${p.x},${p.y}`).join(" "));
+      polygon.setAttribute("points", detected.corners.map((p) => `${p.x},${p.y}`).join(" "));
       polygon.classList.toggle("in-set", highlighted.includes(i));
+      polygon.setAttribute("role", "button");
+      polygon.setAttribute("tabindex", "0");
+      polygon.setAttribute("aria-label", `Karte ${i + 1} korrigieren: ${describeCard(detected.card)}`);
+      polygon.addEventListener("click", () => correctCard(detected));
+      polygon.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        correctCard(detected);
+      });
       return polygon;
     }),
   );
