@@ -1,6 +1,7 @@
 import "./style.css";
 import { describeCard, editCard } from "./card-editor";
-import { EXPECTED_CARDS, MAX_PHOTO_SIDE, type DetectedCard } from "./detect";
+import { createCardSummary } from "./card-symbol";
+import { EXPECTED_CARDS, MAX_PHOTO_SIDE, type DetectedCard, type Point } from "./detect";
 import type { DetectRequest, DetectResponse } from "./detect.worker";
 import { findSets, type SetIndices } from "./set";
 
@@ -11,6 +12,7 @@ const status = element<HTMLParagraphElement>("status");
 const result = element<HTMLDivElement>("result");
 const photo = element<HTMLCanvasElement>("photo");
 const overlay = element<SVGSVGElement>("overlay");
+const badges = element<HTMLDivElement>("badges");
 const editHint = element<HTMLParagraphElement>("edit-hint");
 const showSets = element<HTMLButtonElement>("show-sets");
 const navigation = element<HTMLDivElement>("set-navigation");
@@ -36,6 +38,7 @@ input.addEventListener("change", async () => {
   result.hidden = true;
   editHint.hidden = true;
   overlay.replaceChildren();
+  badges.replaceChildren();
   status.textContent = "Karten werden gesucht …";
 
   let image: ImageData;
@@ -152,4 +155,29 @@ function showResult() {
       return polygon;
     }),
   );
+  badges.replaceChildren(...cards.map(createBadge));
+}
+
+/** Shows what was detected, so that mistakes stand out next to the real card. */
+function createBadge(detected: DetectedCard): HTMLElement {
+  const badge = document.createElement("div");
+  badge.className = "badge";
+  const { x, y } = bottomCenter(detected.corners);
+  badge.style.setProperty("--x", `${(x / photo.width) * 100}%`);
+  badge.style.setProperty("--y", `${(y / photo.height) * 100}%`);
+  badge.append(...createCardSummary(detected.card));
+  // A badge can reach into the card below, so it must open its own card.
+  badge.addEventListener("click", () => correctCard(detected));
+  return badge;
+}
+
+/** The point on the lower edge of the card right below its center. */
+function bottomCenter(corners: Point[]): Point {
+  const x = corners.reduce((sum, p) => sum + p.x, 0) / corners.length;
+  const crossings = corners.flatMap((a, i) => {
+    const b = corners[(i + 1) % corners.length]!;
+    if (a.x < x === b.x < x) return [];
+    return [a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y)];
+  });
+  return { x, y: Math.max(...crossings) };
 }

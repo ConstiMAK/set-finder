@@ -4,7 +4,7 @@ Small private web app: take a photo of 12 cards from the card game *Set*, find a
 
 Status: version 1 is done and live at https://set-finder.schafkopf.workers.dev (confirmed by the owner on their phone, 2026-12-26).
 
-Code: Set logic in `src/set.ts`, card detection in `src/detect.ts` (runs in `src/detect.worker.ts`), card correction in `src/card-editor.ts`, page in `src/main.ts`.
+Code: Set logic in `src/set.ts`, card detection in `src/detect.ts` (runs in `src/detect.worker.ts`), card correction in `src/card-editor.ts`, drawn symbols in `src/card-symbol.ts`, page in `src/main.ts`.
 
 Commands: `npm run dev`, `npm test`, `npm run build` (includes type check).
 
@@ -24,7 +24,8 @@ Commands: `npm run dev`, `npm test`, `npm run build` (includes type check).
 1. A large photo button (camera or file upload) that says 12 cards are expected.
 2. Detection runs in the browser. The photo never leaves the device.
 3. The result shows the photo, the number of cards detected and the total number of Sets, but not yet which cards form them, so that the user can keep searching. After tapping "Sets anzeigen", the user steps through the Sets one at a time, with the current one highlighted.
-4. Tapping a card lets the user correct its features or remove a false detection. Sets are then recalculated.
+4. A small badge on every card shows what was detected: the number and one symbol with its shape, color and shading. Mistakes stand out without tapping anything.
+5. Tapping a card lets the user correct its features or remove a false detection. Sets are then recalculated.
 
 Behavior at the edges:
 

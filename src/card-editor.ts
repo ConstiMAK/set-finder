@@ -1,3 +1,4 @@
+import { createCardSummary, createSymbol, SYMBOL_COLORS } from "./card-symbol";
 import type { Point } from "./detect";
 import { COLORS, NUMBERS, SHADINGS, SHAPES, type Card } from "./set";
 
@@ -11,6 +12,7 @@ const FEATURES = [
 const dialog = document.querySelector<HTMLDialogElement>("#card-editor")!;
 const form = dialog.querySelector("form")!;
 const preview = dialog.querySelector("canvas")!;
+const detected = dialog.querySelector<HTMLDivElement>("#detected-card")!;
 const features = dialog.querySelector<HTMLDivElement>("#card-features")!;
 
 features.append(
@@ -26,13 +28,36 @@ features.append(
         radio.type = "radio";
         radio.name = name;
         radio.value = String(value);
-        option.append(radio, labels[i]!);
+        const icon = createIcon(value);
+        option.append(radio, ...(icon ? [icon] : []), labels[i]!);
         return option;
       }),
     );
     return group;
   }),
 );
+
+/** The picture next to an option. Numbers speak for themselves. */
+function createIcon(value: Card[keyof Card]): Element | undefined {
+  switch (value) {
+    case "diamond":
+    case "oval":
+    case "squiggle":
+      return createSymbol(value, "open");
+    case "solid":
+    case "striped":
+    case "open":
+      return createSymbol("oval", value);
+    case "red":
+    case "green":
+    case "purple": {
+      const dot = document.createElement("span");
+      dot.className = "color-dot";
+      dot.style.background = SYMBOL_COLORS[value];
+      return dot;
+    }
+  }
+}
 
 export function describeCard(card: Card): string {
   return FEATURES.map(({ name, values, labels }) => {
@@ -44,6 +69,8 @@ export function describeCard(card: Card): string {
 /** Resolves to the corrected card, "remove", or undefined if the user cancels. */
 export function editCard(card: Card, photo: HTMLCanvasElement, corners: Point[]): Promise<Card | "remove" | undefined> {
   drawPreview(photo, corners);
+  detected.replaceChildren(...createCardSummary(card));
+  detected.setAttribute("aria-label", describeCard(card));
   for (const { name } of FEATURES) {
     (form.elements.namedItem(name) as RadioNodeList).value = String(card[name]);
   }

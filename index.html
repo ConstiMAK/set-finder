@@ -22,13 +22,21 @@
       <div id="result" class="result" hidden>
         <canvas id="photo" role="img" aria-label="Dein Foto der Karten"></canvas>
         <svg id="overlay"></svg>
+        <!-- The outlines in the overlay already describe the cards to screen readers. -->
+        <div id="badges" aria-hidden="true"></div>
       </div>
-      <p id="edit-hint" hidden>Karte falsch erkannt? Tippe sie an.</p>
+      <p id="edit-hint" hidden>Passt ein Schild nicht zur Karte? Tippe die Karte an.</p>
     </main>
     <dialog id="card-editor" aria-labelledby="card-editor-title">
       <form method="dialog">
-        <h2 id="card-editor-title">Karte korrigieren</h2>
-        <canvas role="img" aria-label="Ausschnitt der Karte"></canvas>
+        <!-- Focused on opening, because a focus ring on the first option looks like a selection. -->
+        <h2 id="card-editor-title" tabindex="-1" autofocus>Karte korrigieren</h2>
+        <div class="comparison">
+          <span>Dein Foto</span>
+          <span>Erkannt</span>
+          <canvas role="img" aria-label="Ausschnitt der Karte"></canvas>
+          <div id="detected-card" role="img"></div>
+        </div>
         <div id="card-features"></div>
         <div class="editor-buttons">
           <button type="submit" value="save" class="primary">Übernehmen</button>
